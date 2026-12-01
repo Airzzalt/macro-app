@@ -46,20 +46,36 @@ function buzz(ms = 8) { try { navigator.vibrate?.(ms); } catch {} }
 let toastTimer;
 function toast(msg, ms = 2600) {
   const t = $("#toast");
-  t.textContent = msg;
+  t.innerHTML = esc(msg);
   t.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove("show"), ms);
 }
+// Toast with an inline Undo button — used for accidental water/weight/food logs.
+function toastWithUndo(msg, onUndo, ms = 4200) {
+  const t = $("#toast");
+  t.innerHTML = `${esc(msg)} <button class="undo" type="button">Undo</button>`;
+  t.classList.add("show");
+  const btn = t.querySelector(".undo");
+  const dismiss = () => { t.classList.remove("show"); btn?.removeEventListener("click", click); };
+  const click = async (e) => {
+    e.stopPropagation();
+    dismiss();
+    try { await onUndo(); toast("Undone"); } catch (err) { toast(err.message); }
+  };
+  btn?.addEventListener("click", click);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(dismiss, ms);
+}
 
 /* ---------- sheets ---------- */
 let sheetZ = 50;
-function openSheet(build) {
+function openSheet(build, opts = {}) {
   const bd = document.createElement("div");
   bd.className = "sheet-backdrop";
   bd.style.zIndex = ++sheetZ;
   const sh = document.createElement("div");
-  sh.className = "sheet";
+  sh.className = "sheet" + (opts.className ? ` ${opts.className}` : "");
   sh.style.zIndex = ++sheetZ;
   sh.innerHTML = `<div class="grab"></div><div class="sheet-body"></div>`;
   const body = $(".sheet-body", sh);
@@ -90,6 +106,156 @@ function openSheet(build) {
   return close;
 }
 
+/* ---------- plus-button action menu (Food · Water · Weight · Photo) ----------
+   Opens as a sheet anchored to the FAB position (CSS does the actual spring).
+   Each tile hands off to its own flow and closes this menu. */
+function openPlusMenu(onClose) {
+  openSheet((body, close) => {
+    body.innerHTML = `
+      <h2>Log something</h2>
+      <p class="sub" style="font-size:13.5px;margin-top:-4px">Pick what you're logging.</p>
+      <div class="plus-grid">
+        <button class="plus-tile food"   data-p="food"><div class="tile-icon">${PLUS_ICON.food}</div><div><div class="tile-title">Food</div><div class="tile-desc">Search, scan, manual</div></div></button>
+        <button class="plus-tile photo"  data-p="photo"><div class="tile-icon">${PLUS_ICON.photo}</div><div><div class="tile-title">Photo</div><div class="tile-desc">AI estimates the plate</div></div></button>
+        <button class="plus-tile water"  data-p="water"><div class="tile-icon">${PLUS_ICON.water}</div><div><div class="tile-title">Water</div><div class="tile-desc">Quick-log + custom</div></div></button>
+        <button class="plus-tile weight" data-p="weight"><div class="tile-icon">${PLUS_ICON.weight}</div><div><div class="tile-title">Weight</div><div class="tile-desc">Today's weigh-in</div></div></button>
+      </div>`;
+    $$("[data-p]", body).forEach((b) => b.addEventListener("click", () => {
+      buzz();
+      const k = b.dataset.p;
+      close();
+      // Hand off on the next tick so the close animation plays, then the next sheet opens cleanly.
+      setTimeout(() => {
+        if (k === "food")   openAddSheet();
+        if (k === "photo")  openAddSheet(undefined, "ai");
+        if (k === "water")  openWaterSheet();
+        if (k === "weight") openWeightSheet();
+      }, 180);
+    }));
+  }, { className: "from-fab" });
+  // Hook the backdrop click + swipe-close to also release the FAB state
+  const check = setInterval(() => {
+    if (!$(".sheet.from-fab")) { onClose?.(); clearInterval(check); }
+  }, 200);
+}
+
+const PLUS_ICON = {
+  food:   `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 11c0-4 3-7 7-7s7 3 7 7v3H5v-3z"/><path d="M4 14h16l-1 6H5l-1-6z"/></svg>`,
+  photo:  `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`,
+  water:  `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2.5 12 2.5z"/></svg>`,
+  weight: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M8 11l2 4 2-6 2 4 2-3"/></svg>`,
+};
+
+/* ---------- Water quick-log sheet ----------
+   Called from the plus menu. Shows current total, preset chips (250/500/750),
+   custom input, and Undo via the toast after save. */
+function openWaterSheet() {
+  openSheet(async (body, close) => {
+    body.innerHTML = `<div class="skel" style="height:80px"></div><div class="skel" style="height:80px;animation-delay:0.08s"></div>`;
+    let current = 0, goal = 2500;
+    try {
+      const s = await api(`/api/summary?date=${state.date}`);
+      current = +s.water_ml || 0;
+      goal = +s.goals?.water_goal_ml || 2500;
+    } catch (e) { toast(e.message); }
+
+    function render() {
+      const pct = Math.min((current / goal) * 100, 100);
+      body.innerHTML = `
+        <h2>Water</h2>
+        <div class="water-now">
+          <span class="num-big" id="wqNow">${current.toLocaleString()}</span>
+          <span class="num-goal">of ${goal.toLocaleString()} ml</span>
+        </div>
+        <div class="water-bar" style="margin-top:4px"><i style="width:${pct}%"></i></div>
+        <div class="section-label" style="margin-top:12px">Quick add</div>
+        <div class="water-presets">
+          <button class="water-preset" data-wq="250">+250<span class="wp-sub">ml</span></button>
+          <button class="water-preset" data-wq="500">+500<span class="wp-sub">ml</span></button>
+          <button class="water-preset" data-wq="750">+750<span class="wp-sub">ml</span></button>
+        </div>
+        <div class="section-label" style="margin-top:12px">Custom</div>
+        <div class="row">
+          <input id="wqCustom" type="number" inputmode="numeric" min="1" max="3000" placeholder="e.g. 330" style="flex:1">
+          <button class="btn btn-sm" id="wqCustomGo" style="flex:none;min-width:88px">Add ml</button>
+        </div>
+        <div class="row" style="gap:10px;margin-top:4px">
+          <button class="btn btn-glass btn-sm" data-wq="-250" style="flex:1">Remove 250</button>
+          <button class="btn btn-glass btn-sm" id="wqReset" style="flex:1">Reset today</button>
+        </div>
+        <button class="btn btn-glass" id="wqDone" style="margin-top:4px">Done</button>`;
+
+      $$("[data-wq]", body).forEach((b) => b.addEventListener("click", () => add(+b.dataset.wq)));
+      $("#wqCustomGo", body).addEventListener("click", () => {
+        const v = Math.round(+$("#wqCustom", body).value || 0);
+        if (!v || v < 1 || v > 3000) return toast("Enter 1-3000 ml");
+        add(v);
+        $("#wqCustom", body).value = "";
+      });
+      $("#wqReset", body).addEventListener("click", async () => {
+        const before = current;
+        current = 0;
+        try {
+          await api("/api/water", { method: "POST", body: { date: state.date, set_ml: 0 } });
+          buzz(10); toastWithUndo(`Cleared today's water`, async () => {
+            await api("/api/water", { method: "POST", body: { date: state.date, set_ml: before } });
+            current = before; render(); refreshToday();
+          });
+          render(); refreshToday();
+        } catch (e) { toast(e.message); current = before; render(); }
+      });
+      $("#wqDone", body).addEventListener("click", close);
+    }
+
+    async function add(delta) {
+      const before = current;
+      current = Math.max(0, current + delta);
+      // Optimistic update
+      $("#wqNow", body)?.textContent?.replaceAll; // (defensive if render hasn't happened)
+      render();
+      buzz();
+      try {
+        const { ml } = await api("/api/water", { method: "POST", body: { date: state.date, delta_ml: delta } });
+        current = ml;
+        render();
+        toastWithUndo(delta > 0 ? `+${delta} ml added` : `${delta} ml removed`, async () => {
+          await api("/api/water", { method: "POST", body: { date: state.date, delta_ml: -delta } });
+          current = Math.max(0, current - delta); render(); refreshToday();
+        });
+        refreshToday();
+        if (current >= goal && before < goal) toast("Water goal reached");
+      } catch (e) { toast(e.message); current = before; render(); }
+    }
+
+    render();
+  }, { className: "from-fab" });
+}
+
+/* ---------- Weight quick-log sheet ---------- */
+function openWeightSheet() {
+  openSheet((body, close) => {
+    body.innerHTML = `
+      <h2>Weight</h2>
+      <p class="sub" style="font-size:13.5px;margin-top:-4px">Logs today's weigh-in. Updates the trend and your current weight on Settings.</p>
+      <label class="field">Today's weight
+        <div class="row" style="gap:10px">
+          <input id="wqW" type="number" step="0.1" min="20" max="400" inputmode="decimal" placeholder="e.g. 82.4" style="flex:1" autofocus>
+          <span style="font-weight:650;color:var(--text-2);font-size:15px">kg</span>
+        </div>
+      </label>
+      <button class="btn" id="wqGo">Save weight</button>`;
+    setTimeout(() => $("#wqW", body).focus(), 300);
+    $("#wqGo", body).addEventListener("click", async () => {
+      const v = +$("#wqW", body).value;
+      if (!(v > 20 && v < 400)) return toast("Enter a valid weight (20-400 kg)");
+      try {
+        await api("/api/weight", { method: "POST", body: { date: localISO(), weight_kg: v } });
+        buzz(14); toast(`${r1(v)} kg logged`); close();
+      } catch (e) { toast(e.message); }
+    });
+  }, { className: "from-fab" });
+}
+
 /* ---------- views ---------- */
 const VIEWS = ["auth", "onboarding", "today", "history", "weight", "settings"];
 function show(view) {
@@ -109,7 +275,12 @@ function show(view) {
   if (view === "settings") loadSettings();
 }
 $$("#tabbar .tab").forEach((t) => t.addEventListener("click", () => { buzz(); show(t.dataset.view); }));
-$("#fabAdd").addEventListener("click", () => { buzz(); openAddSheet(); });
+$("#fabAdd").addEventListener("click", () => {
+  buzz();
+  const fab = $("#fabAdd");
+  fab.classList.add("active");
+  openPlusMenu(() => fab.classList.remove("active"));
+});
 
 /* ================= AUTH ================= */
 let authMode = "login", inviteRequired = false;
@@ -285,7 +456,7 @@ const ICON = {
   chevR: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>`,
 };
 const MEAL_META = { breakfast: ["Breakfast", "breakfast"], lunch: ["Lunch", "lunch"], dinner: ["Dinner", "dinner"], snack: ["Snacks", "snack"] };
-const RING_LEN = 2 * Math.PI * 96;
+const RING_LEN = 2 * Math.PI * 52;  // mini ring: r=52 → circumference ≈ 326.73
 
 const dayCache = {}; // date -> {summary, entries} for instant re-renders
 function refreshToday() { delete dayCache[state.date]; buzz(12); return loadToday(); }
@@ -434,13 +605,14 @@ function renderRing(t, g) {
   const pct = Math.min(eaten / goal, 1);
   const arc = $("#ringArc");
   arc.style.strokeDashoffset = RING_LEN * (1 - pct);
-  arc.style.stroke = remaining < 0 ? "var(--bad)" : "url(#ringGrad)";
+  arc.style.stroke = remaining < 0 ? "var(--bad)" : "var(--accent)";
   arc.classList.toggle("over", remaining < 0);
+  const num = $("#ringNum");
+  num.classList.toggle("over", remaining < 0);
   countUp("#ringNum", Math.abs(remaining));
-  $("#ringLabel").textContent = remaining < 0 ? "kcal over" : "kcal remaining";
-  countUp("#statEaten", eaten);
-  $("#statGoal").textContent = goal.toLocaleString();
-  countUp("#statBurnPct", Math.round((eaten / goal) * 100), "%");
+  $("#ringLabel").textContent = remaining < 0 ? "calories over" : "calories left";
+  // Secondary line: total eaten vs goal — gives the big number context without an all-caps label
+  $("#goalLine").textContent = `${eaten.toLocaleString()} of ${goal.toLocaleString()} kcal`;
   setBar("#barP", "#valP", t.protein_g, g?.protein_goal_g);
   setBar("#barC", "#valC", t.carbs_g, g?.carbs_goal_g);
   setBar("#barF", "#valF", t.fat_g, g?.fat_goal_g);
@@ -591,14 +763,16 @@ function defaultMeal() {
   return "snack";
 }
 
-function openAddSheet(mealType = defaultMeal()) {
+function openAddSheet(mealType = defaultMeal(), initialTab = "search") {
   openSheet((body, close) => {
-    let meal = mealType, tab = "search";
+    let meal = mealType, tab = initialTab;
     body.innerHTML = `
       <div class="seg" id="addMeal">${Object.entries(MEAL_META).map(([k, [l]]) => `<button data-v="${k}" class="${meal === k ? "on" : ""}">${l}</button>`).join("")}</div>
       <div class="seg" id="addTabs">
-        <button data-t="search" class="on">Search</button><button data-t="ai">AI</button>
-        <button data-t="saved">Saved</button><button data-t="manual">Manual</button>
+        <button data-t="search" class="${tab === "search" ? "on" : ""}">Search</button>
+        <button data-t="ai" class="${tab === "ai" ? "on" : ""}">AI</button>
+        <button data-t="saved" class="${tab === "saved" ? "on" : ""}">Saved</button>
+        <button data-t="manual" class="${tab === "manual" ? "on" : ""}">Manual</button>
       </div>
       <div id="addBody" class="stack"></div>`;
     $$("#addMeal button", body).forEach((b) => b.addEventListener("click", () => { meal = b.dataset.v; $$("#addMeal button", body).forEach((x) => x.classList.toggle("on", x === b)); }));
@@ -994,7 +1168,7 @@ async function loadHistory() {
     $("#histChart").innerHTML = `
       <div class="spread" style="margin-bottom:6px"><span class="eyebrow">Last 14 days</span><span class="eyebrow num">goal ${goal.toLocaleString()}</span></div>
       <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Daily calories, last 14 days">
-        <defs><linearGradient id="hg" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0.55"/></linearGradient></defs>
+        <defs><linearGradient id="hg" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#79B8FF"/><stop offset="100%" stop-color="#B8DCFF"/></linearGradient></defs>
         <line x1="${PAD}" x2="${W - PAD}" y1="${gy.toFixed(1)}" y2="${gy.toFixed(1)}" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="4 4"/>
         ${bars}
       </svg>`;
@@ -1043,8 +1217,8 @@ async function loadWeight() {
       $("#wChart").innerHTML = `
         <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Weight trend">
           <polyline points="${pts}" fill="none" stroke="url(#wg)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <defs><linearGradient id="wg" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.65"/><stop offset="100%" stop-color="#ffffff"/></linearGradient></defs>
-          ${weights.map((w) => `<circle cx="${X(w.date).toFixed(1)}" cy="${Y(+w.weight_kg).toFixed(1)}" r="3.5" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>`).join("")}
+          <defs><linearGradient id="wg" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#B8DCFF"/><stop offset="100%" stop-color="#79B8FF"/></linearGradient></defs>
+          ${weights.map((w) => `<circle cx="${X(w.date).toFixed(1)}" cy="${Y(+w.weight_kg).toFixed(1)}" r="3.5" fill="#79B8FF" stroke="#090B10" stroke-width="1.5"/>`).join("")}
           <text x="${PAD}" y="12" font-size="10" fill="var(--text-3)">${r1(hi)}</text>
           <text x="${PAD}" y="${H - 2}" font-size="10" fill="var(--text-3)">${r1(lo)}</text>
         </svg>`;
