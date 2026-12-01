@@ -20,4 +20,15 @@ export async function migrate() {
   await sql`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS water_goal_ml INT DEFAULT 2500`;
   await sql`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS goal_weight_kg NUMERIC`;
   await sql`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS display_name TEXT`;
+  // API keys — one row per key. We store a SHA-256 hash; plaintext is only shown at creation time.
+  await sql`CREATE TABLE IF NOT EXISTS api_keys (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key_hash TEXT UNIQUE NOT NULL,
+    prefix TEXT NOT NULL,
+    label TEXT,
+    last_used_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT now()
+  )`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_api_keys_user ON api_keys(user_id)`;
 }

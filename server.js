@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { sql, migrate } from "./db.js";
 import { detectModel, aiStatus, analyzeLabel, analyzeMeal, analyzeText, refineItems } from "./ai.js";
 import { searchFoods, lookupBarcode } from "./food.js";
+import { mountMcp } from "./mcp.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -30,13 +31,35 @@ async function createSession(res, userId) {
   res.cookie(COOKIE, token, cookieOpts());
 }
 
+const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
+
+// Resolve either a cookie session OR a Bearer API key to a user id.
+// Returns null on failure — callers decide how to respond.
+export async function resolveUser(req) {
+  // 1) Bearer token (for MCP / API clients)
+  const bearer = (req.headers.authorization || "").match(/^Bearer\s+(mcp_[A-Za-z0-9_-]+)$/);
+  if (bearer) {
+    const hash = sha256(bearer[1]);
+    const rows = await sql`SELECT user_id, id FROM api_keys WHERE key_hash = ${hash}`;
+    if (rows.length) {
+      // async "touch" of last_used_at — don't block the request
+      sql`UPDATE api_keys SET last_used_at = now() WHERE id = ${rows[0].id}`.catch(() => {});
+      return rows[0].user_id;
+    }
+    return null;
+  }
+  // 2) Browser cookie session
+  const token = req.cookies[COOKIE];
+  if (!token) return null;
+  const rows = await sql`SELECT user_id FROM sessions WHERE token = ${token} AND expires_at > now()`;
+  return rows.length ? rows[0].user_id : null;
+}
+
 async function auth(req, res, next) {
   try {
-    const token = req.cookies[COOKIE];
-    if (!token) return res.status(401).json({ error: "Not signed in" });
-    const rows = await sql`SELECT user_id FROM sessions WHERE token = ${token} AND expires_at > now()`;
-    if (!rows.length) return res.status(401).json({ error: "Session expired" });
-    req.userId = rows[0].user_id;
+    const uid = await resolveUser(req);
+    if (!uid) return res.status(401).json({ error: "Not signed in" });
+    req.userId = uid;
     next();
   } catch (e) { next(e); }
 }
@@ -476,6 +499,37 @@ app.delete("/api/weight/:date", auth, async (req, res, next) => {
     res.json({ ok: true });
   } catch (e) { next(e); }
 });
+
+// ---------- API keys (for ChatGPT / MCP) ----------
+app.get("/api/keys", auth, async (req, res, next) => {
+  try {
+    const rows = await sql`SELECT id, prefix, label, last_used_at, created_at FROM api_keys WHERE user_id = ${req.userId} ORDER BY created_at DESC`;
+    res.json({ keys: rows });
+  } catch (e) { next(e); }
+});
+
+app.post("/api/keys", auth, async (req, res, next) => {
+  try {
+    const label = String(req.body?.label || "").trim().slice(0, 60) || "ChatGPT";
+    // Plaintext token: shown ONCE; only the SHA-256 hash is stored.
+    const secret = crypto.randomBytes(24).toString("base64url");
+    const token = `mcp_${secret}`;
+    const prefix = token.slice(0, 10) + "…";
+    const [row] = await sql`INSERT INTO api_keys (user_id, key_hash, prefix, label)
+      VALUES (${req.userId}, ${sha256(token)}, ${prefix}, ${label}) RETURNING id, prefix, label, created_at`;
+    res.json({ key: row, token });
+  } catch (e) { next(e); }
+});
+
+app.delete("/api/keys/:id", auth, async (req, res, next) => {
+  try {
+    await sql`DELETE FROM api_keys WHERE id = ${+req.params.id} AND user_id = ${req.userId}`;
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// ---------- MCP (for ChatGPT / Claude / any MCP-aware client) ----------
+mountMcp(app, { resolveUser, sql });
 
 // ---------- static ----------
 // App code must always revalidate (ETag → cheap 304s); only icons are long-cached.

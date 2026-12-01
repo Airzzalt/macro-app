@@ -1,5 +1,5 @@
-const VERSION = "macro-v5";
-const SHELL = ["/", "/styles.css?v=5", "/app.js?v=5", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
+const VERSION = "macro-v6";
+const SHELL = ["/", "/styles.css?v=6", "/app.js?v=6", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(

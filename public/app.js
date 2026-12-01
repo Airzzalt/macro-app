@@ -994,7 +994,7 @@ async function loadHistory() {
     $("#histChart").innerHTML = `
       <div class="spread" style="margin-bottom:6px"><span class="eyebrow">Last 14 days</span><span class="eyebrow num">goal ${goal.toLocaleString()}</span></div>
       <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Daily calories, last 14 days">
-        <defs><linearGradient id="hg" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#0a84ff"/><stop offset="100%" stop-color="#5ac8fa"/></linearGradient></defs>
+        <defs><linearGradient id="hg" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0.55"/></linearGradient></defs>
         <line x1="${PAD}" x2="${W - PAD}" y1="${gy.toFixed(1)}" y2="${gy.toFixed(1)}" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="4 4"/>
         ${bars}
       </svg>`;
@@ -1043,8 +1043,8 @@ async function loadWeight() {
       $("#wChart").innerHTML = `
         <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Weight trend">
           <polyline points="${pts}" fill="none" stroke="url(#wg)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <defs><linearGradient id="wg" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#5ac8fa"/><stop offset="100%" stop-color="#0a84ff"/></linearGradient></defs>
-          ${weights.map((w) => `<circle cx="${X(w.date).toFixed(1)}" cy="${Y(+w.weight_kg).toFixed(1)}" r="3.5" fill="#0a84ff" stroke="#050508" stroke-width="1.5"/>`).join("")}
+          <defs><linearGradient id="wg" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.65"/><stop offset="100%" stop-color="#ffffff"/></linearGradient></defs>
+          ${weights.map((w) => `<circle cx="${X(w.date).toFixed(1)}" cy="${Y(+w.weight_kg).toFixed(1)}" r="3.5" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>`).join("")}
           <text x="${PAD}" y="12" font-size="10" fill="var(--text-3)">${r1(hi)}</text>
           <text x="${PAD}" y="${H - 2}" font-size="10" fill="var(--text-3)">${r1(lo)}</text>
         </svg>`;
@@ -1112,8 +1112,68 @@ async function loadSettings() {
     $$("[data-mdel]").forEach((b) => b.addEventListener("click", async () => {
       try { await api(`/api/meals/${b.dataset.mdel}`, { method: "DELETE" }); loadSettings(); } catch (e) { toast(e.message); }
     }));
+    // ChatGPT connection section — list existing keys and show the MCP URL for this deployment
+    loadKeys();
+    $("#keyUrlVal").textContent = `${location.origin}/mcp`;
+    $("#keyUrl").classList.remove("hidden");
   } catch (e) { if (e.message !== "Signed out") toast(e.message); }
 }
+
+// ---------- API keys (for ChatGPT / MCP) ----------
+async function loadKeys() {
+  const list = $("#keysList");
+  if (!list) return;
+  try {
+    const { keys } = await api("/api/keys");
+    list.innerHTML = keys.length ? keys.map((k) => `
+      <div class="key-row">
+        <span class="n">
+          <span class="t">${esc(k.label || "Key")}</span>
+          <span class="s">${esc(k.prefix)} · ${k.last_used_at ? "used " + new Date(k.last_used_at).toLocaleDateString() : "never used"}</span>
+        </span>
+        <button class="icon-btn" data-kdel="${k.id}" aria-label="Revoke key">${ICON.x}</button>
+      </div>`).join("") : `<p class="sub" style="font-size:13px;padding:4px 0">No keys yet.</p>`;
+    $$("[data-kdel]").forEach((b) => b.addEventListener("click", async () => {
+      try { await api(`/api/keys/${b.dataset.kdel}`, { method: "DELETE" }); toast("Key revoked"); loadKeys(); }
+      catch (e) { toast(e.message); }
+    }));
+  } catch (e) { list.innerHTML = `<p class="sub">${esc(e.message)}</p>`; }
+}
+
+$("#newKeyBtn")?.addEventListener("click", () => {
+  openSheet((body, close) => {
+    body.innerHTML = `
+      <h2>New ChatGPT key</h2>
+      <p class="sub" style="font-size:13.5px">Give it a label so you know which client it's for. The key shows ONCE — copy it straight away.</p>
+      <label class="field">Label<input id="kName" placeholder="e.g. ChatGPT on my phone" maxlength="60" value="ChatGPT"></label>
+      <button class="btn" id="kGo">Create key</button>
+      <div id="kReveal" class="hidden stack">
+        <p class="sub" style="font-size:13px">Copy this now — you won't see it again.</p>
+        <div class="copy-box"><code id="kVal"></code></div>
+        <div class="row" style="gap:10px"><button class="btn btn-glass btn-sm" id="kCopy">Copy key</button><button class="btn btn-sm" id="kDone" style="flex:1">Done</button></div>
+        <p class="sub" style="font-size:12.5px;margin-top:6px">In ChatGPT, use this URL as the MCP server: <b>${esc(location.origin)}/mcp</b> — and paste the key as the Bearer token.</p>
+      </div>`;
+    $("#kGo", body).addEventListener("click", async () => {
+      const label = $("#kName", body).value.trim() || "ChatGPT";
+      try {
+        const { token } = await api("/api/keys", { method: "POST", body: { label } });
+        $("#kVal", body).textContent = token;
+        $("#kReveal", body).classList.remove("hidden");
+        $("#kGo", body).classList.add("hidden");
+        $("#kName", body).disabled = true;
+        loadKeys();
+      } catch (e) { toast(e.message); }
+    });
+    $("#kCopy", body)?.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText($("#kVal", body).textContent); toast("Key copied"); } catch { toast("Copy failed — long-press to select"); }
+    });
+    $("#kDone", body)?.addEventListener("click", close);
+  });
+});
+
+$("#keyUrlCopy")?.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("#keyUrlVal").textContent); toast("URL copied"); } catch { toast("Copy failed"); }
+});
 $("#sGoal").addEventListener("change", () => $("#sRateWrap").classList.toggle("hidden", $("#sGoal").value === "maintain"));
 $("#saveGoals").addEventListener("click", async () => {
   try {
