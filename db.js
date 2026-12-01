@@ -31,4 +31,12 @@ export async function migrate() {
     created_at TIMESTAMPTZ DEFAULT now()
   )`;
   await sql`CREATE INDEX IF NOT EXISTS idx_api_keys_user ON api_keys(user_id)`;
+  // OAuth clients — created on the fly by Dynamic Client Registration (RFC 7591).
+  // Codes are kept in process memory (short-lived, 10 min), not here.
+  await sql`CREATE TABLE IF NOT EXISTS oauth_clients (
+    client_id TEXT PRIMARY KEY,
+    redirect_uris TEXT[] NOT NULL,
+    client_name TEXT,
+    created_at TIMESTAMPTZ DEFAULT now()
+  )`;
 }

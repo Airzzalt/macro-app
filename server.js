@@ -8,6 +8,7 @@ import { sql, migrate } from "./db.js";
 import { detectModel, aiStatus, analyzeLabel, analyzeMeal, analyzeText, refineItems } from "./ai.js";
 import { searchFoods, lookupBarcode } from "./food.js";
 import { mountMcp } from "./mcp.js";
+import { mountOauth } from "./oauth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -530,6 +531,9 @@ app.delete("/api/keys/:id", auth, async (req, res, next) => {
 
 // ---------- MCP (for ChatGPT / Claude / any MCP-aware client) ----------
 mountMcp(app, { resolveUser, sql });
+
+// ---------- OAuth 2.1 (lets ChatGPT's connector UI sign in instead of pasting a Bearer token) ----------
+mountOauth(app, { sql, resolveUser, createSession, sha256 });
 
 // ---------- static ----------
 // App code must always revalidate (ETag → cheap 304s); only icons are long-cached.

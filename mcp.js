@@ -269,6 +269,20 @@ export function mountMcp(app, { resolveUser, sql }) {
   app.post("/mcp", async (req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
 
+    // If the request has no Authorization header at all, tell the client to start OAuth.
+    // ChatGPT uses this WWW-Authenticate header to discover the resource-metadata URL,
+    // from which it finds the authorization server and begins the flow.
+    if (!req.headers.authorization) {
+      const proto = req.headers["x-forwarded-proto"] || req.protocol || "https";
+      const base = `${proto}://${req.headers.host}`;
+      res.setHeader("WWW-Authenticate",
+        `Bearer realm="macro", resource_metadata="${base}/.well-known/oauth-protected-resource"`);
+      return res.status(401).json({
+        jsonrpc: "2.0", id: null,
+        error: { code: -32001, message: "Unauthorized — begin OAuth at " + base + "/.well-known/oauth-authorization-server" },
+      });
+    }
+
     const body = req.body;
     const isBatch = Array.isArray(body);
     const items = isBatch ? body : [body];
