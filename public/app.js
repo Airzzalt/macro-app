@@ -687,12 +687,13 @@ function renderMeals(entries) {
   });
 }
 
-// swipe left/right on the ring card to move a day
+// swipe left/right on the hero card to move a day
 (() => {
   let x0 = null;
-  const ring = $(".ring-wrap");
-  ring.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
-  ring.addEventListener("touchend", (e) => {
+  const hero = $(".hero");
+  if (!hero) return; // older cached HTML — skip rather than throw
+  hero.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  hero.addEventListener("touchend", (e) => {
     if (x0 == null) return;
     const dx = e.changedTouches[0].clientX - x0; x0 = null;
     if (Math.abs(dx) < 60) return;
