@@ -113,11 +113,11 @@ function openPlusMenu(onClose) {
   openSheet((body, close) => {
     body.innerHTML = `
       <h2>Log something</h2>
-      <p class="sub" style="font-size:13.5px;margin-top:-4px">Pick what you're logging.</p>
+      <p class="sub" style="font-size:13.5px;margin-top:-4px">Choose what to add to today.</p>
       <div class="plus-grid">
         <button class="plus-tile food"   data-p="food"><div class="tile-icon">${PLUS_ICON.food}</div><div><div class="tile-title">Food</div><div class="tile-desc">Search, scan, manual</div></div></button>
         <button class="plus-tile photo"  data-p="photo"><div class="tile-icon">${PLUS_ICON.photo}</div><div><div class="tile-title">Photo</div><div class="tile-desc">AI estimates the plate</div></div></button>
-        <button class="plus-tile water"  data-p="water"><div class="tile-icon">${PLUS_ICON.water}</div><div><div class="tile-title">Water</div><div class="tile-desc">Quick-log + custom</div></div></button>
+        <button class="plus-tile water"  data-p="water"><div class="tile-icon">${PLUS_ICON.water}</div><div><div class="tile-title">Water</div><div class="tile-desc">Quick amounts or custom</div></div></button>
         <button class="plus-tile weight" data-p="weight"><div class="tile-icon">${PLUS_ICON.weight}</div><div><div class="tile-title">Weight</div><div class="tile-desc">Today's weigh-in</div></div></button>
       </div>`;
     $$("[data-p]", body).forEach((b) => b.addEventListener("click", () => {
@@ -469,7 +469,7 @@ function greeting() {
 async function loadToday() {
   const today = localISO();
   const isToday = state.date === today;
-  $("#todayEyebrow").textContent = isToday ? "Today" : state.date > today ? "Planning ahead" : "Looking back";
+  $("#todayEyebrow").textContent = prettyDate(state.date);
   $("#todayDate").textContent = `${greeting()}${state.displayName ? ", " + state.displayName : ""}`;
   renderDateBar();
   const cached = dayCache[state.date];
@@ -490,19 +490,19 @@ async function loadToday() {
 }
 
 function renderDateBar() {
-  const today = localISO(), isToday = state.date === today;
-  const dt = new Date(state.date + "T12:00");
-  const yesterday = state.date === addDays(today, -1), tomorrow = state.date === addDays(today, 1);
-  $("#datePickLabel").textContent = isToday ? `Today, ${dt.toLocaleDateString("en-AU", { day: "numeric", month: "short" })}`
-    : yesterday ? "Yesterday" : tomorrow ? "Tomorrow" : dt.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" });
-  $("#todayJump").classList.toggle("hidden", isToday);
+  const today = localISO();
+  $("#todayJump").classList.toggle("hidden", state.date === today);
+  const cur = new Date(state.date + "T12:00:00");
+  const monday = addDays(state.date, -((cur.getDay() + 6) % 7));
+  $("#weekStrip").innerHTML = Array.from({ length: 7 }, (_, i) => {
+    const iso = addDays(monday, i), dt = new Date(iso + "T12:00:00");
+    const cls = [iso === state.date ? "on" : "", iso === today ? "today" : "", iso > today ? "future" : ""].join(" ");
+    return `<button data-day="${iso}" class="${cls}" aria-label="${prettyDate(iso)}"><span class="dw">${dt.toLocaleDateString("en-AU", { weekday: "narrow" })}</span><span class="dn num">${dt.getDate()}</span></button>`;
+  }).join("");
+  $$("#weekStrip [data-day]").forEach((b) => b.addEventListener("click", () => { buzz(); state.date = b.dataset.day; loadToday(); }));
 }
-$("#dayPrev").addEventListener("click", () => { buzz(); state.date = addDays(state.date, -1); loadToday(); });
-$("#dayNext").addEventListener("click", () => { buzz(); state.date = addDays(state.date, 1); loadToday(); });
-$("#datePick").addEventListener("click", (e) => {
-  if (e.target.id === "todayJump") { buzz(); state.date = localISO(); loadToday(); return; }
-  openCalendar();
-});
+$("#datePick").addEventListener("click", () => { buzz(); openCalendar(); });
+$("#todayJump").addEventListener("click", () => { buzz(); state.date = localISO(); loadToday(); });
 
 function openCalendar() {
   openSheet((body, close) => {
@@ -563,9 +563,6 @@ function renderWater(s) {
   $("#waterNow").textContent = ml.toLocaleString();
   $("#waterGoal").textContent = goal.toLocaleString();
   $("#waterFill").style.width = `${Math.min((ml / goal) * 100, 100)}%`;
-  const glasses = Math.max(Math.round(goal / 250), 4);
-  const full = Math.min(Math.round(ml / 250), glasses);
-  $("#glasses").innerHTML = Array.from({ length: glasses }, (_, i) => `<span class="${i < full ? "full" : ""}"></span>`).join("");
 }
 $$("[data-water]").forEach((b) => b.addEventListener("click", async () => {
   const delta = +b.dataset.water;
@@ -1150,7 +1147,7 @@ async function loadHistory() {
     $("#weekStats").innerHTML = `
       <div><div class="v">${avg("calories").toLocaleString()}</div><div class="l">avg kcal</div></div>
       <div><div class="v">${onTarget}<span style="font-size:13px;color:var(--text-3)">/${wk.length}</span></div><div class="l">on target</div></div>
-      <div><div class="v" style="font-size:13.5px;line-height:1.6;letter-spacing:0"><span style="color:var(--protein)">${avg("protein_g")}</span> · <span style="color:var(--carbs)">${avg("carbs_g")}</span> · <span style="color:var(--fat)">${avg("fat_g")}</span></div><div class="l">avg P · C · F</div></div>`;
+      <div><div class="v">${avg("protein_g")}<span style="font-size:13px;color:var(--text-3)"> g</span></div><div class="l">avg protein</div></div>`;
     // chart: last 14 days
     const N = 14, W = 380, H = 150, PAD = 6;
     const dates = Array.from({ length: N }, (_, i) => addDays(localISO(), i - N + 1));
@@ -1169,7 +1166,7 @@ async function loadHistory() {
     $("#histChart").innerHTML = `
       <div class="spread" style="margin-bottom:6px"><span class="eyebrow">Last 14 days</span><span class="eyebrow num">goal ${goal.toLocaleString()}</span></div>
       <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Daily calories, last 14 days">
-        <defs><linearGradient id="hg" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#79B8FF"/><stop offset="100%" stop-color="#B8DCFF"/></linearGradient></defs>
+        <defs><linearGradient id="hg" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.55"/><stop offset="100%" stop-color="#ffffff"/></linearGradient></defs>
         <line x1="${PAD}" x2="${W - PAD}" y1="${gy.toFixed(1)}" y2="${gy.toFixed(1)}" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="4 4"/>
         ${bars}
       </svg>`;
@@ -1218,8 +1215,8 @@ async function loadWeight() {
       $("#wChart").innerHTML = `
         <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Weight trend">
           <polyline points="${pts}" fill="none" stroke="url(#wg)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <defs><linearGradient id="wg" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#B8DCFF"/><stop offset="100%" stop-color="#79B8FF"/></linearGradient></defs>
-          ${weights.map((w) => `<circle cx="${X(w.date).toFixed(1)}" cy="${Y(+w.weight_kg).toFixed(1)}" r="3.5" fill="#79B8FF" stroke="#090B10" stroke-width="1.5"/>`).join("")}
+          <defs><linearGradient id="wg" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.5"/><stop offset="100%" stop-color="#ffffff"/></linearGradient></defs>
+          ${weights.map((w) => `<circle cx="${X(w.date).toFixed(1)}" cy="${Y(+w.weight_kg).toFixed(1)}" r="3.5" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>`).join("")}
           <text x="${PAD}" y="12" font-size="10" fill="var(--text-3)">${r1(hi)}</text>
           <text x="${PAD}" y="${H - 2}" font-size="10" fill="var(--text-3)">${r1(lo)}</text>
         </svg>`;
@@ -1256,6 +1253,9 @@ $$("[data-wdays]").forEach((b) => b.addEventListener("click", () => {
 /* ================= SETTINGS ================= */
 async function loadSettings() {
   $("#setHello").textContent = state.user ? `@${state.user.username}` : "";
+  const shown = state.displayName || state.user?.username || "";
+  $("#setName").textContent = shown || "Your account";
+  $("#setAvatar").textContent = (shown[0] || "M").toUpperCase();
   try {
     const [{ profile }, { meals }, aiInfo] = await Promise.all([api("/api/profile"), api("/api/meals"), api("/api/ai/status")]);
     state.profile = profile;

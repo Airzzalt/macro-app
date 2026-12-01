@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Macro</title>
 <meta name="description" content="Personal calorie & macro tracker">
-<meta name="theme-color" content="#090B10">
+<meta name="theme-color" content="#000000">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Macro">
-<link rel="stylesheet" href="/styles.css?v=8">
+<link rel="stylesheet" href="/styles.css?v=9">
 </head>
 <body>
 <div id="app">
@@ -48,63 +48,49 @@
   <!-- ============ TODAY ============ -->
   <section id="view-today" class="hidden stack">
     <div class="page-head">
-      <div>
-        <div class="hello" id="todayEyebrow">Today</div>
+      <div class="ph-text">
+        <div class="hello"><span id="todayEyebrow"></span><button class="today-jump hidden" id="todayJump">Back to today</button></div>
         <h1 id="todayDate"></h1>
       </div>
-      <div class="streak num" id="streakChip" title="Logging streak"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2c.6 3.5-1 5.4-2.6 7-1.2 1.2-2.4 2.5-2.4 4.5a3.5 3.5 0 0 0 7 0c0-1-.4-1.8-.9-2.5 2.4 1.2 4.4 3.7 4.4 6.5A7 7 0 0 1 5 17.5c0-3.4 1.8-5.2 3.5-7C10.6 8.3 12.7 6 13.5 2z"/></svg><b>0</b></div>
+      <div class="row" style="gap:8px">
+        <div class="streak num" id="streakChip" title="Logging streak"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2c.6 3.5-1 5.4-2.6 7-1.2 1.2-2.4 2.5-2.4 4.5a3.5 3.5 0 0 0 7 0c0-1-.4-1.8-.9-2.5 2.4 1.2 4.4 3.7 4.4 6.5A7 7 0 0 1 5 17.5c0-3.4 1.8-5.2 3.5-7C10.6 8.3 12.7 6 13.5 2z"/></svg><b>0</b></div>
+        <button class="icon-btn" id="datePick" aria-label="Open calendar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
+      </div>
     </div>
-    <div class="datebar">
-      <button class="icon-btn" id="dayPrev" aria-label="Previous day"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <button class="date-pill" id="datePick"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span id="datePickLabel">Today</span><span class="today-jump hidden" id="todayJump">Today</span></button>
-      <button class="icon-btn" id="dayNext" aria-label="Next day"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
-    </div>
+
+    <div class="weekstrip" id="weekStrip"></div>
 
     <div class="card hero">
       <div class="hero-top">
         <div class="hero-num">
-          <div class="big num" id="ringNum">–</div>
           <div class="lbl" id="ringLabel">calories left</div>
+          <div class="big num" id="ringNum">–</div>
           <div class="goal-line num" id="goalLine"></div>
         </div>
         <div class="hero-ring">
           <svg viewBox="0 0 120 120">
-            <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="9"/>
-            <circle id="ringArc" cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"/>
+            <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="8"/>
+            <circle id="ringArc" cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"/>
           </svg>
-          <div class="flame"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2c.6 3.5-1 5.4-2.6 7-1.2 1.2-2.4 2.5-2.4 4.5a3.5 3.5 0 0 0 7 0c0-1-.4-1.8-.9-2.5 2.4 1.2 4.4 3.7 4.4 6.5A7 7 0 0 1 5 17.5c0-3.4 1.8-5.2 3.5-7C10.6 8.3 12.7 6 13.5 2z"/></svg></div>
+          <div class="flame"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2c.6 3.5-1 5.4-2.6 7-1.2 1.2-2.4 2.5-2.4 4.5a3.5 3.5 0 0 0 7 0c0-1-.4-1.8-.9-2.5 2.4 1.2 4.4 3.7 4.4 6.5A7 7 0 0 1 5 17.5c0-3.4 1.8-5.2 3.5-7C10.6 8.3 12.7 6 13.5 2z"/></svg></div>
         </div>
       </div>
       <div class="hero-macros">
-        <div class="mrow">
-          <span class="m-name">Protein</span>
-          <span class="m-val num" id="valP">– / – g</span>
-          <div class="m-bar"><i id="barP" style="background:var(--protein)"></i></div>
-        </div>
-        <div class="mrow">
-          <span class="m-name">Carbs</span>
-          <span class="m-val num" id="valC">– / – g</span>
-          <div class="m-bar"><i id="barC" style="background:var(--carbs)"></i></div>
-        </div>
-        <div class="mrow">
-          <span class="m-name">Fat</span>
-          <span class="m-val num" id="valF">– / – g</span>
-          <div class="m-bar"><i id="barF" style="background:var(--fat)"></i></div>
-        </div>
+        <div class="mcol"><span class="m-name">Protein</span><span class="m-val num" id="valP">–</span><div class="m-bar"><i id="barP"></i></div></div>
+        <div class="mcol"><span class="m-name">Carbs</span><span class="m-val num" id="valC">–</span><div class="m-bar"><i id="barC"></i></div></div>
+        <div class="mcol"><span class="m-name">Fat</span><span class="m-val num" id="valF">–</span><div class="m-bar"><i id="barF"></i></div></div>
       </div>
     </div>
 
     <div class="card water-card">
       <div class="spread">
-        <div class="row" style="gap:10px"><span class="ic-badge water"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2.5 12 2.5z"/></svg></span><div><h2 style="font-size:16px">Water</h2><div class="sub num" style="font-size:12.5px"><b id="waterNow" style="color:var(--text)">0</b> / <span id="waterGoal">2500</span> ml</div></div></div>
-        <div class="row" style="gap:6px">
-          <button class="icon-btn" data-water="-250" aria-label="Remove 250ml" style="font-size:18px">−</button>
-          <button class="btn btn-sm water-btn" data-water="250">+250</button>
-          <button class="btn btn-sm water-btn" data-water="500">+500</button>
+        <div class="row" style="gap:12px"><span class="ic-badge"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2.5 12 2.5z"/></svg></span><div><h2>Water</h2><div class="sub num"><b id="waterNow">0</b> of <span id="waterGoal">2500</span> ml</div></div></div>
+        <div class="row" style="gap:8px">
+          <button class="icon-btn" data-water="-250" aria-label="Remove 250 ml">−</button>
+          <button class="btn btn-sm" data-water="250">+250 ml</button>
         </div>
       </div>
       <div class="water-bar"><i id="waterFill"></i></div>
-      <div class="glasses" id="glasses"></div>
     </div>
 
     <div class="section-label">Meals</div>
@@ -113,102 +99,108 @@
 
   <!-- ============ HISTORY ============ -->
   <section id="view-history" class="hidden stack">
-    <div class="page-head"><div><div class="eyebrow">Last 30 days</div><h1>History</h1></div></div>
-    <div class="card"><div class="eyebrow" style="margin-bottom:10px">This week</div><div class="stat-grid" id="weekStats"></div></div>
+    <div class="page-head"><div class="ph-text"><div class="hello">Last 30 days</div><h1>History</h1></div></div>
+    <div class="section-label">This week</div>
+    <div class="stat-grid" id="weekStats"></div>
     <div class="card"><div id="histChart"></div></div>
-    <div class="card" style="padding:4px 0"><div id="histList"></div></div>
+    <div class="section-label">Days</div>
+    <div class="card list-card"><div id="histList"></div></div>
   </section>
 
   <!-- ============ WEIGHT ============ -->
   <section id="view-weight" class="hidden stack">
-    <div class="page-head"><div><div class="eyebrow">Body weight</div><h1>Weight</h1></div></div>
+    <div class="page-head"><div class="ph-text"><div class="hello">Body weight</div><h1>Weight</h1></div></div>
     <div class="card stack">
-      <div class="spread">
-        <div><div class="eyebrow">Current</div><div style="font-size:40px;font-weight:700;letter-spacing:-0.02em" class="num" id="wNow">–</div></div>
-        <div style="text-align:right"><div class="eyebrow" id="wTrendLabel">30-day change</div><div style="font-size:20px;font-weight:650" class="num" id="wTrend">–</div></div>
+      <div class="spread" style="align-items:flex-end">
+        <div><div class="stat-label">Current</div><div class="stat-big num" id="wNow">–</div></div>
+        <div style="text-align:right"><div class="stat-label" id="wTrendLabel">30-day change</div><div class="stat-mid num" id="wTrend">–</div></div>
       </div>
-      <div class="sub num hidden" id="wGoalLine" style="font-size:13px;margin-top:-6px"></div>
+      <div class="sub num hidden" id="wGoalLine"></div>
       <form class="row" id="wForm">
-        <input id="wInput" type="number" step="0.1" min="20" max="400" placeholder="Log today's weight (kg)" inputmode="decimal">
-        <button class="btn btn-sm" type="submit" style="flex:none">Log</button>
+        <input id="wInput" type="number" step="0.1" min="20" max="400" placeholder="Today's weight in kg" inputmode="decimal">
+        <button class="btn btn-sm" type="submit" style="flex:none;min-height:50px;padding:0 22px">Log</button>
       </form>
     </div>
     <div class="card">
-      <div class="spread" style="margin-bottom:8px"><h2 style="font-size:16px">Trend</h2>
-        <div class="seg" style="width:150px"><button data-wdays="30" class="on">30d</button><button data-wdays="90">90d</button></div>
+      <div class="spread" style="margin-bottom:10px"><h2>Trend</h2>
+        <div class="seg" style="width:140px"><button data-wdays="30" class="on">30d</button><button data-wdays="90">90d</button></div>
       </div>
       <div id="wChart"></div>
     </div>
-    <div class="card" style="padding:4px 0"><div id="wList"></div></div>
+    <div class="section-label">Weigh-ins</div>
+    <div class="card list-card"><div id="wList"></div></div>
   </section>
 
   <!-- ============ SETTINGS ============ -->
   <section id="view-settings" class="hidden stack">
-    <div class="page-head"><div><div class="eyebrow" id="setHello"></div><h1>Settings</h1></div></div>
+    <div class="page-head"><div class="ph-text"><h1>Settings</h1></div></div>
 
-    <div class="card stack">
-      <h2 style="font-size:17px">Daily goals</h2>
-      <div class="grid-2">
-        <label class="field">Calories<input id="gCal" type="number" inputmode="numeric" min="800" max="8000"></label>
-        <label class="field">Protein (g)<input id="gPro" type="number" inputmode="numeric" min="0" max="500"></label>
-        <label class="field">Carbs (g)<input id="gCarb" type="number" inputmode="numeric" min="0" max="900"></label>
-        <label class="field">Fat (g)<input id="gFat" type="number" inputmode="numeric" min="0" max="400"></label>
-        <label class="field">Water (ml)<input id="gWater" type="number" inputmode="numeric" min="500" max="8000" step="250"></label>
-        <label class="field">Goal weight (kg)<input id="gWeight" type="number" inputmode="decimal" step="0.1" min="20" max="400" placeholder="optional"></label>
-      </div>
-      <button class="btn btn-glass" id="saveGoals">Save goals</button>
+    <div class="card profile-card">
+      <div class="avatar" id="setAvatar">M</div>
+      <div><div class="p-name" id="setName">Your account</div><div class="sub" id="setHello"></div></div>
     </div>
 
-    <div class="card stack">
-      <h2 style="font-size:17px">Your stats</h2>
-      <div class="grid-2">
-        <label class="field">Sex<select id="sSex"><option value="male">Male</option><option value="female">Female</option></select></label>
-        <label class="field">Date of birth<input id="sDob" type="date"></label>
-        <label class="field">Height (cm)<input id="sHeight" type="number" inputmode="decimal" min="100" max="250"></label>
-        <label class="field">Weight (kg)<input id="sWeight" type="number" step="0.1" inputmode="decimal" min="20" max="400"></label>
-        <label class="field">Activity<select id="sAct">
-          <option value="sedentary">Sedentary</option><option value="light">Light</option>
-          <option value="moderate">Moderate</option><option value="active">Very active</option>
-          <option value="very_active">Athlete</option></select></label>
-        <label class="field">Goal<select id="sGoal">
-          <option value="cut">Lose fat</option><option value="maintain">Maintain</option><option value="bulk">Build muscle</option></select></label>
-      </div>
-      <label class="field" id="sRateWrap">Rate (kg per week)<input id="sRate" type="number" step="0.05" min="0" max="1.5" inputmode="decimal"></label>
-      <button class="btn btn-glass" id="recalcBtn">Save &amp; recalculate goals</button>
-      <p class="sub" id="recalcOut" style="font-size:13px"></p>
+    <div class="section-label">Daily goals</div>
+    <div class="card form-card">
+      <label class="frow">Calories<input id="gCal" type="number" inputmode="numeric" min="800" max="8000" placeholder="kcal"></label>
+      <label class="frow">Protein<input id="gPro" type="number" inputmode="numeric" min="0" max="500" placeholder="g"></label>
+      <label class="frow">Carbs<input id="gCarb" type="number" inputmode="numeric" min="0" max="900" placeholder="g"></label>
+      <label class="frow">Fat<input id="gFat" type="number" inputmode="numeric" min="0" max="400" placeholder="g"></label>
+      <label class="frow">Water<input id="gWater" type="number" inputmode="numeric" min="500" max="8000" step="250" placeholder="ml"></label>
+      <label class="frow">Goal weight<input id="gWeight" type="number" inputmode="decimal" step="0.1" min="20" max="400" placeholder="kg, optional"></label>
     </div>
+    <button class="btn" id="saveGoals">Save goals</button>
 
-    <div class="card stack">
-      <h2 style="font-size:17px">Saved meals</h2>
-      <div id="setMeals" class="stack" style="gap:8px"></div>
+    <div class="section-label">Your stats</div>
+    <div class="card form-card">
+      <label class="frow">Sex<select id="sSex"><option value="male">Male</option><option value="female">Female</option></select></label>
+      <label class="frow">Date of birth<input id="sDob" type="date"></label>
+      <label class="frow">Height<input id="sHeight" type="number" inputmode="decimal" min="100" max="250" placeholder="cm"></label>
+      <label class="frow">Weight<input id="sWeight" type="number" step="0.1" inputmode="decimal" min="20" max="400" placeholder="kg"></label>
+      <label class="frow">Activity<select id="sAct">
+        <option value="sedentary">Sedentary</option><option value="light">Light</option>
+        <option value="moderate">Moderate</option><option value="active">Very active</option>
+        <option value="very_active">Athlete</option></select></label>
+      <label class="frow">Goal<select id="sGoal">
+        <option value="cut">Lose fat</option><option value="maintain">Maintain</option><option value="bulk">Build muscle</option></select></label>
+      <label class="frow" id="sRateWrap">Rate per week<input id="sRate" type="number" step="0.05" min="0" max="1.5" inputmode="decimal" placeholder="kg"></label>
     </div>
+    <button class="btn btn-glass" id="recalcBtn">Save and recalculate goals</button>
+    <p class="sub foot-note" id="recalcOut"></p>
 
-    <div class="card stack">
-      <h2 style="font-size:17px">AI</h2>
-      <p class="sub" id="aiInfo" style="font-size:13.5px">Checking…</p>
-    </div>
+    <div class="section-label">Saved meals</div>
+    <div class="card"><div id="setMeals" class="stack" style="gap:0"></div></div>
 
+    <div class="section-label">ChatGPT</div>
     <div class="card stack">
-      <h2 style="font-size:17px">ChatGPT connection</h2>
-      <p class="sub" style="font-size:13.5px">Create a key, then connect this app to ChatGPT (Settings → Connectors → Add MCP server). Once connected you can say <b>"log this"</b> after any food chat and it lands here.</p>
+      <p class="sub">Add this address in ChatGPT as a custom MCP server, choose OAuth, then approve the sign-in. After that, say "log this" in any food chat and it lands here.</p>
+      <div id="keyUrl" class="copy-box hidden"><code id="keyUrlVal"></code><button class="icon-btn" id="keyUrlCopy" aria-label="Copy address" style="width:34px;height:34px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
       <div id="keysList"></div>
-      <button class="btn btn-glass" id="newKeyBtn">Create new key</button>
-      <div id="keyUrl" class="copy-box hidden"><code id="keyUrlVal"></code><button class="icon-btn" id="keyUrlCopy" aria-label="Copy URL" style="width:32px;height:32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+      <button class="btn btn-glass" id="newKeyBtn">Create a manual key</button>
     </div>
 
-    <div class="card stack">
-      <h2 style="font-size:17px">Account</h2>
-      <label class="field">Display name<input id="sName" placeholder="What should we call you?" maxlength="40"></label>
-      <button class="btn btn-glass" id="saveName">Save name</button>
-      <form class="stack" id="pwForm" style="gap:10px">
-        <label class="field">Current password<input id="pwCur" type="password" autocomplete="current-password"></label>
-        <label class="field">New password<input id="pwNew" type="password" autocomplete="new-password" minlength="6"></label>
-        <button class="btn btn-glass" type="submit">Change password</button>
-      </form>
-      <button class="btn btn-glass" id="exportBtn">Export all entries (CSV)</button>
-      <button class="btn btn-danger" id="logoutBtn">Sign out</button>
-      <button class="btn-quiet" id="deleteAcct" style="color:var(--text-3);font-size:13px;margin:0 auto">Delete my account…</button>
+    <div class="section-label">Photo and text analysis</div>
+    <div class="card"><p class="sub" id="aiInfo">Checking…</p></div>
+
+    <div class="section-label">Account</div>
+    <div class="card form-card">
+      <label class="frow">Display name<input id="sName" placeholder="Your name" maxlength="40"></label>
     </div>
+    <button class="btn btn-glass" id="saveName">Save name</button>
+
+    <form id="pwForm" class="stack">
+      <div class="card form-card">
+        <label class="frow">Current password<input id="pwCur" type="password" autocomplete="current-password" placeholder="Required"></label>
+        <label class="frow">New password<input id="pwNew" type="password" autocomplete="new-password" minlength="6" placeholder="6+ characters"></label>
+      </div>
+      <button class="btn btn-glass" type="submit">Change password</button>
+    </form>
+
+    <div class="card list-card">
+      <button class="lrow" id="exportBtn">Export all entries as CSV<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="lrow danger" id="logoutBtn">Sign out</button>
+    </div>
+    <button class="btn-quiet" id="deleteAcct" style="color:var(--text-3);font-size:13px;margin:0 auto">Delete my account</button>
   </section>
 
 </div>
@@ -225,6 +217,6 @@
 <!-- sheets & toast are created by app.js -->
 <div id="toast" role="status"></div>
 
-<script src="/app.js?v=8"></script>
+<script src="/app.js?v=9"></script>
 </body>
 </html>

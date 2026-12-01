@@ -211,8 +211,8 @@ function consentHtml({ clientName, signedIn, params, error }) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Connect ${esc(clientName)} to Macro</title>
-<meta name="theme-color" content="#090B10">
-<link rel="stylesheet" href="/styles.css?v=7">
+<meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="/styles.css?v=9">
 <style>
   body { padding: 48px 20px; }
   .consent-wrap { max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
@@ -263,7 +263,7 @@ function consentHtml({ clientName, signedIn, params, error }) {
 
 function errorHtml(code, msg) {
   return `<!doctype html><html><head><meta charset="utf-8"><title>Error</title>
-<link rel="stylesheet" href="/styles.css?v=7">
+<link rel="stylesheet" href="/styles.css?v=9">
 <style>body { padding: 60px 20px; text-align: center; } .card { max-width: 400px; margin: 0 auto; }</style>
 </head><body><div class="card"><h1 style="font-size:22px">Couldn't connect</h1>
 <p class="sub" style="margin-top:8px"><b style="color:var(--text)">${esc(code)}</b></p>
